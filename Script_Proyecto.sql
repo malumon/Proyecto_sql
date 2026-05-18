@@ -15,10 +15,6 @@ from actor a
 where a.actor_id > 30
 		and a.actor_id < 40;
 
-select a.first_name , a.last_name 
-from actor a 
-where a.actor_id between 30 and 40;
-
 --4. Peliculas cuyo idioma coincide con el idioma original
 
 select *
@@ -41,7 +37,7 @@ order by f.length ASC;
 
 select a.first_name , a.last_name 
 from actor a 
-where a.last_name = 'ALLEN';
+where a.last_name ILIKE '%ALLEN%';
 
 --7. Total de películas en cada clasificación
 
@@ -74,7 +70,7 @@ inner join payment p
 	on r.rental_id = p.rental_id 
 order by r.rental_date desc 
 limit 1
-offset 1;
+offset 2;
 
 --12. Películas que no tienen clasificación NC o G
 
@@ -157,9 +153,9 @@ from actor a ;
 
 --23. No. de alquiles por día, ordenado descendente
 
-select r.rental_date , count(r.rental_id) as "Alquileres"
+select r.rental_date::date as "Fecha" , count(r.rental_id) as "Alquileres"
 from rental r 
-group by r.rental_date 
+group by r.rental_date::date 
 order by "Alquileres" desc;
 
 --24. Películas con duración superior al promedio
@@ -188,11 +184,14 @@ order by "Mes";
 
 --26. Promedio, la desviación estándar y varianza del total pagado
 
-select sum(p.amount) as "Total pagado" , 
-		avg(p.amount) as "Valor pagado promedio" , 
-		stddev(p.amount) as "Desviación estándar" , 
-		variance(p.amount) as "Varianza"
-from payment p ;
+select  
+		avg("Total_pagado") as "Valor pagado promedio" , 
+		stddev("Total_pagado") as "Desviación estándar" , 
+		variance("Total_pagado") as "Varianza"
+from (
+		select p.customer_id , sum(p.amount) as "Total_pagado"
+		from payment p 
+		group by customer_id );
 
 --27. Películas que se alquilan por encima de precio medio
 
@@ -226,7 +225,7 @@ select f.title , count (i.inventory_id) as "Cantidad en inventario"
 from film f 
 	left join inventory i 
 		on f.film_id = i.film_id
-group by f.title 
+group by f.film_id  
 order by "Cantidad en inventario" asc;
 
 --30. Actores y número de películas en las que ha actuado
@@ -235,7 +234,7 @@ select concat (a.first_name,' ', a.last_name) as "Actor" , count(fa.film_id) as 
 from actor a 
 	inner join film_actor fa 
 		on a.actor_id = fa.actor_id
-group by "Actor" 
+group by a.actor_id  
 order by "Cantidad de películas";
 
 --31. Todas las películas y los actores que han actuado en ellas, incluso si no tienen actores asociados
@@ -276,7 +275,7 @@ select concat (c.first_name ,' ',c.last_name) as "Cliente" , sum (p.amount) as "
 from customer c 
 	inner join payment p 
 		on c.customer_id = p.customer_id
-group by "Cliente" 
+group by c.customer_id  
 order by "Pagos" desc
 limit 5;
 
@@ -391,7 +390,7 @@ select concat(a.first_name,' ', a.last_name) as "Actor" , count(fa.film_id) as "
 from actor a 
 	inner join film_actor fa 
 		on a.actor_id = fa.actor_id
-group by "Actor"
+group by a.actor_id 
 order by "Cantidad de peliculas";
 
 --48. Creación de una vista llamada “actor_num_peliculas” que muestre los nombres de los actores y el número de películas en las que han participado.
@@ -401,7 +400,7 @@ create view actor_num_peliculas as
 	from actor a 
 		inner join film_actor fa 
 			on a.actor_id = fa.actor_id
-	group by "Actor"
+	group by a.actor_id
 	order by "Cantidad de peliculas";
 
 select *
@@ -413,7 +412,7 @@ select concat(c.first_name,' ',c.last_name) as "Cliente", count(r.rental_id) as 
 from customer c 
 	inner join rental r 
 		on c.customer_id = r.customer_id
-group by "Cliente"
+group by c.customer_id 
 order by "Cantidad de alquileres";
 
 --50. Duración total de las películas en la categoría 'Action'
@@ -435,7 +434,7 @@ create temporary table cliente_rentas_temporal as (
 		from customer c 
 			inner join rental r 
 				on c.customer_id = r.customer_id
-		group by "Cliente"
+		group by c.customer_id
 		order by "Cantidad de alquileres");
 
 select *

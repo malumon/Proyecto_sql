@@ -85,24 +85,14 @@ WHERE f.rating = 'R';
 
 ### 3. Actores con `actor_id` entre 30 y 40
 
-Se analizó la tabla `actor` con un `SELECT *` previo. Se desarrollaron dos versiones de la consulta:
+Se analizó la tabla `actor` con un `SELECT *` previo. 
 
 ```sql
--- Opción 1: usando operadores de comparación (excluye los extremos)
-SELECT a.first_name, a.last_name
+-SELECT a.first_name, a.last_name
 FROM actor a
 WHERE a.actor_id > 30
   AND a.actor_id < 40;
 ```
-
-```sql
--- Opción 2: usando BETWEEN (incluye los valores extremos) ✅ Opción preferida
-SELECT a.first_name, a.last_name
-FROM actor a
-WHERE a.actor_id BETWEEN 30 AND 40;
-```
-
-> Se considera mejor la segunda opción porque `BETWEEN` incluye los valores extremos (30 y 40) y además es más clara y concisa de escribir.
 
 ---
 
@@ -139,10 +129,10 @@ ORDER BY f.length ASC;
 ```sql
 SELECT a.first_name, a.last_name
 FROM actor a
-WHERE a.last_name = 'ALLEN';
+WHERE a.last_name ILIKE  '%ALLEN%';
 ```
 
-> La consulta devuelve 3 actores con ese apellido.
+> La consulta devuelve 3 actores con ese apellido. En la revisión del proyecto se sugirió buscar una forma distinta de realizar consultas parciales. Se utilizó ILIKE para realizar una búsqueda parcial del apellido, permitiendo encontrar todos los actores cuyo apellido contiene “Allen” en cualquier posición del texto, en lugar de buscar una coincidencia exacta.
 
 ---
 
@@ -198,7 +188,7 @@ FROM film f;
 
 ### 11. Coste del antepenúltimo alquiler ordenado por día
 
-Se usa `INNER JOIN` entre `payment` y `rental` para combinar la fecha del alquiler con el importe pagado. Con `ORDER BY` descendente, `LIMIT 1` y `OFFSET 1` se obtiene el penúltimo registro (se salta el último con `OFFSET 1`).
+Se usa `INNER JOIN` entre `payment` y `rental` para combinar la fecha del alquiler con el importe pagado. Con `ORDER BY` descendente, `LIMIT 1` y `OFFSET 2` se obtiene el antepenúltimo registro.
 
 ```sql
 SELECT r.rental_date, p.amount
@@ -206,7 +196,7 @@ FROM rental r
 INNER JOIN payment p ON r.rental_id = p.rental_id
 ORDER BY r.rental_date DESC
 LIMIT 1
-OFFSET 1;
+OFFSET 2;
 ```
 
 ---
@@ -360,13 +350,13 @@ FROM actor a;
 Se cuenta el número de `rental_id`, agrupado por fecha y ordenado de forma descendente.
 
 ```sql
-SELECT r.rental_date, COUNT(r.rental_id) AS "Alquileres"
+SELECT r.rental_date::date AS "Fecha", COUNT(r.rental_id) AS "Alquileres"
 FROM rental r
-GROUP BY r.rental_date
+GROUP BY r.rental_date::date
 ORDER BY "Alquileres" DESC;
 ```
 
-> Se detecta un dato atípico: el **14 de febrero de 2006** registra 182 alquileres en un solo día, lo cual no es coherente con el resto de registros y merecería un análisis más detallado.
+> Se corrige el error de agrupación por rental_date que, al incluir fecha y hora, hacía que cada alquiler fuera único, por lo que convertí rental_date a tipo date para eliminar la hora y agrupar correctamente los alquileres por día.
 
 ---
 
@@ -422,12 +412,17 @@ ORDER BY "Mes";
 Se combinan funciones de agregación estadística sobre la columna `amount`.
 
 ```sql
-SELECT SUM(p.amount)      AS "Total pagado",
-       AVG(p.amount)      AS "Valor pagado promedio",
-       STDDEV(p.amount)   AS "Desviación estándar",
-       VARIANCE(p.amount) AS "Varianza"
-FROM payment p;
+SELECT
+		AVG("Total_pagado") AS "Valor pagado promedio" , 
+		STDDEV("Total_pagado") AS "Desviación estándar" , 
+		VARIANCE("Total_pagado") AS "Varianza"
+FROM (
+		SELECT p.customer_id , sum(p.amount) AS "Total_pagado"
+		FROM payment p 
+		GROUP BY customer_id );
 ```
+
+Se corrige planteamiento ya que estaba calculando las métricas sobre el valor individual. y no sobre el total pagado.
 
 ---
 
@@ -476,6 +471,7 @@ LEFT JOIN inventory i ON f.film_id = i.film_id
 GROUP BY f.title
 ORDER BY "Cantidad en inventario" ASC;
 ```
+Se corrige el identificador usado para agrupar para evitar problemas en caso de duplicados.
 
 ---
 
@@ -488,9 +484,10 @@ SELECT CONCAT(a.first_name, ' ', a.last_name) AS "Actor",
        COUNT(fa.film_id) AS "Cantidad de películas"
 FROM actor a
 INNER JOIN film_actor fa ON a.actor_id = fa.actor_id
-GROUP BY "Actor"
+GROUP BY a.actor_id
 ORDER BY "Cantidad de películas";
 ```
+Se corrige el identificador usado para agrupar para evitar problemas en caso de duplicados.
 
 ---
 
@@ -547,10 +544,11 @@ SELECT CONCAT(c.first_name, ' ', c.last_name) AS "Cliente",
        SUM(p.amount) AS "Pagos"
 FROM customer c
 INNER JOIN payment p ON c.customer_id = p.customer_id
-GROUP BY "Cliente"
+GROUP BY c.customer_id
 ORDER BY "Pagos" DESC
 LIMIT 5;
 ```
+Se corrige el identificador usado para agrupar para evitar problemas en caso de duplicados.
 
 ---
 
@@ -723,9 +721,10 @@ SELECT CONCAT(a.first_name, ' ', a.last_name) AS "Actor",
        COUNT(fa.film_id) AS "Cantidad de películas"
 FROM actor a
 INNER JOIN film_actor fa ON a.actor_id = fa.actor_id
-GROUP BY "Actor"
+GROUP BY a.actor_id
 ORDER BY "Cantidad de películas";
 ```
+Se corrige el identificador usado para agrupar para evitar problemas en caso de duplicados.
 
 ---
 
@@ -739,9 +738,10 @@ SELECT CONCAT(a.first_name, ' ', a.last_name) AS "Actor",
        COUNT(fa.film_id) AS "Cantidad de peliculas"
 FROM actor a
 INNER JOIN film_actor fa ON a.actor_id = fa.actor_id
-GROUP BY "Actor"
+GROUP BY a.actor_id
 ORDER BY "Cantidad de peliculas";
 ```
+Se corrige el identificador usado para agrupar para evitar problemas en caso de duplicados.
 
 ---
 
@@ -752,9 +752,10 @@ SELECT CONCAT(c.first_name, ' ', c.last_name) AS "Cliente",
        COUNT(r.rental_id) AS "Cantidad de alquileres"
 FROM customer c
 INNER JOIN rental r ON c.customer_id = r.customer_id
-GROUP BY "Cliente"
+GROUP BY c.customer_id
 ORDER BY "Cantidad de alquileres";
 ```
+Se corrige el identificador usado para agrupar para evitar problemas en caso de duplicados.
 
 ---
 
@@ -784,13 +785,14 @@ CREATE TEMPORARY TABLE cliente_rentas_temporal AS (
            COUNT(r.rental_id) AS "Cantidad de alquileres"
     FROM customer c
     INNER JOIN rental r ON c.customer_id = r.customer_id
-    GROUP BY "Cliente"
+    GROUP BY c.customer_id
     ORDER BY "Cantidad de alquileres"
 );
 
 -- Verificación
 SELECT * FROM cliente_rentas_temporal;
 ```
+Para corregir la tabla temporal fue necesario eliminarla y crearla nuevamente con la consulta corregida. Se corrige el identificador usado para agrupar para evitar problemas en caso de duplicados.
 
 ---
 
